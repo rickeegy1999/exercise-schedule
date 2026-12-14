@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Workout Schedule & Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & smooth swipe transitions */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    .swipe-container {
+      touch-action: pan-y;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Custom Checkbox Animation */
+    .custom-checkbox:checked + .checkbox-visual {
+      transform: scale(1);
+    }
+    @keyframes pop {
+      0% { transform: scale(0.85); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: pop 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Main App Shell -->
+  <div id="app" class="max-w-3xl mx-auto min-h-screen flex flex-col px-3 sm:px-6 pb-10">
+
+    <!-- Top Header -->
+    <header class="pt-4 pb-3 flex items-center justify-between gap-2 sticky top-0 z-30 bg-slate-50/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/80">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+          <!-- Dumbbell SVG Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M3.5 8.5v7M20.5 8.5v7M6.5 12h11" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">FitSplit Tracker</h1>
+          <p id="headerSubtitle" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">5-Area Smart Rotation</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Rotation Cycle Toggle + Theme Toggle -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Rotation Cycle Pill -->
+        <button id="rotationToggleBtn" title="Switch Friday rotation cadence"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95">
+          <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="rotationLabel">Fri: Weekly</span>
+        </button>
+
+        <!-- Light/Dark Theme Button -->
+        <button id="themeToggleBtn" aria-label="Toggle color theme"
+          class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-slate-600 dark:text-slate-300 hover:text-indigo-500 transition active:scale-95">
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- View Mode Switcher & Stats Strip -->
+    <section class="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <!-- Segmented View Control -->
+      <div class="grid grid-cols-3 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 w-full sm:w-auto sm:min-w-[260px]">
+        <button data-view="daily" class="view-tab py-1.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all">Daily</button>
+        <button data-view="weekly" class="view-tab py-1.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all">Weekly</button>
+        <button data-view="monthly" class="view-tab py-1.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all">Monthly</button>
+      </div>
+
+      <!-- Progress Summary Pill -->
+      <div class="flex items-center justify-between sm:justify-end gap-3 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex items-center gap-2">
+          <div class="relative w-7 h-7 flex items-center justify-center">
+            <svg class="w-7 h-7 -rotate-90" viewBox="0 0 36 36">
+              <path class="text-slate-200 dark:text-slate-800" stroke-width="3.8" stroke="currentColor" fill="none"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              <path id="progressRingPath" class="text-emerald-500 transition-all duration-300" stroke-dasharray="0, 100" stroke-width="3.8" stroke-linecap="round" stroke="currentColor" fill="none"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            </svg>
+            <span id="progressPercentText" class="absolute text-[9px] font-bold">0%</span>
+          </div>
+          <div>
+            <div id="progressLabel" class="text-xs font-bold leading-none">0 / 0 Done</div>
+            <div id="progressMinutes" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">0 mins logged</div>
+          </div>
+        </div>
+        <span id="rotationBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
+          Week A • Fri Shoulders
+        </span>
+      </div>
+    </section>
+
+    <!-- Date Navigation Bar -->
+    <nav class="mt-3 flex items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <button id="prevBtn" aria-label="Previous period"
+        class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition active:scale-90">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+
+      <div class="flex flex-col items-center text-center px-2">
+        <div class="flex items-center gap-2">
+          <h2 id="periodTitle" class="text-sm sm:text-base font-extrabold tracking-tight">Dec 14 – Dec 20, 2026</h2>
+          <button id="todayBtn"
+            class="hidden px-2 py-0.5 text-[11px] font-bold rounded-full bg-indigo-600 text-white hover:bg-indigo-500 transition shadow-sm active:scale-95">
+            Today
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1 mt-0.5">
+          <span>Swipe left or right to change dates</span>
+        </p>
+      </div>
+
+      <button id="nextBtn" aria-label="Next period"
+        class="p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition active:scale-90">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Swipeable Main Calendar / Workout Viewport -->
+    <main id="swipeViewport" class="swipe-container mt-3 flex-1 select-none">
+      <!-- Dynamic Content Rendered Here -->
+    </main>
+
+    <!-- Legend Footer -->
+    <footer class="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-800/80 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-amber-500"></span> Shoulders (25m)
+      </span>
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Glutes & Legs (25m)
+      </span>
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-rose-500"></span> Chest (15m)
+      </span>
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-sky-500"></span> Back (25m)
+      </span>
+      <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+        <span class="w-2 h-2 rounded-full bg-violet-500"></span> Abs (10m)
+      </span>
+    </footer>
+  </div>
+
+  <!-- Exercise Detail & Routine Guide Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm p-0 sm:p-4 transition-opacity">
+    <div id="modalCard" class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden transform transition-all max-h-[88vh] flex flex-col">
+      <!-- Modal Header -->
+      <div id="modalHeaderBanner" class="p-5 pb-4 border-b border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modalCategoryBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider">Category</span>
+            <span id="modalDurationBadge" class="text-xs font-semibold text-slate-500 dark:text-slate-400">25 mins</span>
+          </div>
+          <h3 id="modalTitle" class="text-xl font-extrabold mt-1.5">Workout Details</h3>
+          <p id="modalDateSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Monday, Dec 14, 2026</p>
+        </div>
+        <button id="closeModalBtn" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Quick Complete Toggle Inside Modal -->
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70">
+          <div>
+            <div class="text-sm font-bold">Mark Session Complete</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Saves automatically to your calendar</div>
+          </div>
+          <button id="modalCompleteToggle" class="px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm">
+            Mark Done
+          </button>
+        </div>
+
+        <!-- Recommended Routine Structure -->
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Suggested Dumbbell Routine</h4>
+          <ul id="modalExerciseList" class="space-y-2">
+            <!-- Populated dynamically -->
+          </ul>
+        </div>
+
+        <!-- Personal Notes / Video Link -->
+        <div>
+          <label for="modalNotesInput" class="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
+            Personal Notes / Video Reference
+          </label>
+          <textarea id="modalNotesInput" rows="2" placeholder="Add dumbbell weights used, video title, or cues..."
+            class="w-full rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"></textarea>
+          <div class="flex justify-end mt-2">
+            <button id="saveNotesBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-sm">
+              Save Note
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-200">
+    Saved!
+  </div>
+
+  <script>
+    /**
+     * Interactive Workout Schedule Application
+     * Schedule Rules:
+     * - Mon: Shoulders (25 min)
+     * - Tue: Glutes & Legs (25 min)
+     * - Wed: Chest (15 min)
+     * - Thu: Back (25 min)
+     * - Fri: Alternates between Shoulders (25 min) & Chest (15 min) every week (or fortnight)
+     * - Sat: Glutes & Legs (25 min) + Abs (10 min) [2 checkable items]
+     * - Sun: Rest / Active Recovery (0 min) [optional checkable item]
+     */
+
+    // ==========================================
+    // 1. CONSTANTS & WORKOUT LIBRARY DEFINITIONS
+    // ==========================================
+    const STORAGE_KEY_CHECKS = 'fitsplit_completed_v1';
+    const STORAGE_KEY_NOTES = 'fitsplit_notes_v1';
+    const STORAGE_KEY_PREFS = 'fitsplit_prefs_v1';
+
+    // Anchor Monday for rotation calculation (Dec 14, 2026 is a Monday)
+    const ANCHOR_MONDAY = new Date(2026, 11, 14);
+    ANCHOR_MONDAY.setHours(0, 0, 0, 0);
+
+    const MUSCLE_CATALOG = {
+      shoulders: {
+        id: 'shoulders',
+        name: 'Shoulders',
+        cnName: '练肩膀',
+        duration: 25,
+        colorBg: 'bg-amber-500/12 dark:bg-amber-500/15',
+        colorBorder: 'border-amber-500/35 dark:border-amber-500/30',
+        colorText: 'text-amber-700 dark:text-amber-300',
+        dotColor: 'bg-amber-500',
+        badgeBg: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+        exercises: [
+          { name: 'Seated or Standing Dumbbell Overhead Press', sets: '4 sets × 10–12 reps' },
+          { name: 'Dumbbell Lateral Raises (controlled tempo)', sets: '4 sets × 12–15 reps' },
+          { name: 'Dumbbell Front Raises (alternating)', sets: '3 sets × 12 reps' },
+          { name: 'Bent-Over Rear Delt Flyes', sets: '3 sets × 15 reps' },
+          { name: 'Dumbbell Shrugs / Arnold Press Finisher', sets: '2 sets × 12–15 reps' }
+        ]
+      },
+      legs: {
+        id: 'legs',
+        name: 'Glutes & Legs',
+        cnName: '练臀腿',
+        duration: 25,
+        colorBg: 'bg-emerald-500/12 dark:bg-emerald-500/15',
+        colorBorder: 'border-emerald-500/35 dark:border-emerald-500/30',
+        colorText: 'text-emerald-700 dark:text-emerald-300',
+        dotColor: 'bg-emerald-500',
+        badgeBg: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        exercises: [
+          { name: 'Dumbbell Goblet Squats', sets: '4 sets × 12 reps' },
+          { name: 'Dumbbell Romanian Deadlifts (RDLs)', sets: '4 sets × 10–12 reps' },
+          { name: 'Reverse Lunges or Bulgarian Split Squats', sets: '3 sets × 10 reps/leg' },
+          { name: 'Dumbbell Glute Bridges / Hip Thrusts', sets: '3 sets × 15 reps' },
+          { name: 'Standing Dumbbell Calf Raises', sets: '3 sets × 15–20 reps' }
+        ]
+      },
+      chest: {
+        id: 'chest',
+        name: 'Chest',
+        cnName: '练胸肌',
+        duration: 15,
+        colorBg: 'bg-rose-500/12 dark:bg-rose-500/15',
+        colorBorder: 'border-rose-500/35 dark:border-rose-500/30',
+        colorText: 'text-rose-700 dark:text-rose-300',
+        dotColor: 'bg-rose-500',
+        badgeBg: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
+        exercises: [
+          { name: 'Flat Dumbbell Bench or Floor Press', sets: '4 sets × 10–12 reps' },
+          { name: 'Incline Dumbbell Press (or elevated floor press)', sets: '3 sets × 10–12 reps' },
+          { name: 'Dumbbell Chest Flyes (slow stretch)', sets: '3 sets × 12–15 reps' },
+          { name: 'Close-Grip Dumbbell Crush Press / Push-up Finisher', sets: '2 sets to near failure' }
+        ]
+      },
+      back: {
+        id: 'back',
+        name: 'Back',
+        cnName: '练背肌',
+        duration: 25,
+        colorBg: 'bg-sky-500/12 dark:bg-sky-500/15',
+        colorBorder: 'border-sky-500/35 dark:border-sky-500/30',
+        colorText: 'text-sky-700 dark:text-sky-300',
+        dotColor: 'bg-sky-500',
+        badgeBg: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+        exercises: [
+          { name: 'Two-Arm Bent-Over Dumbbell Rows', sets: '4 sets × 10–12 reps' },
+          { name: 'Single-Arm Supported Dumbbell Rows', sets: '3 sets × 10–12 reps/side' },
+          { name: 'Dumbbell Pullovers (for lats & upper back width)', sets: '3 sets × 12 reps' },
+          { name: 'Chest-Supported / Bent Rear Delt Reverse Flyes', sets: '3 sets × 15 reps' },
+          { name: 'Prone Superman Holds or Renegade Rows', sets: '3 sets × 30–40 sec' }
+        ]
+      },
+      abs: {
+        id: 'abs',
+        name: 'Abs & Core',
+        cnName: '练腹肌',
+        duration: 10,
+        colorBg: 'bg-violet-500/12 dark:bg-violet-500/15',
+        colorBorder: 'border-violet-500/35 dark:border-violet-500/30',
+        colorText: 'text-violet-700 dark:text-violet-300',
+        dotColor: 'bg-violet-500',
+        badgeBg: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+        exercises: [
+          { name: 'Reverse Crunches / Leg Raises', sets: '3 sets × 12–15 reps' },
+          { name: 'Bicycle Crunches (controlled rotation)', sets: '3 sets × 20 total reps' },
+          { name: 'Weighted or Bodyweight Russian Twists', sets: '3 sets × 20 total reps' },
+          { name: 'Forearm Plank Hold', sets: '2 sets × 45–60 sec' }
+        ]
+      },
+      rest: {
+        id: 'rest',
+        name: 'Rest / Active Recovery',
+        cnName: '休息日',
+        duration: 0,
+        colorBg: 'bg-slate-200/60 dark:bg-slate-800/50',
+        colorBorder: 'border-slate-300/70 dark:border-slate-700/70',
+        colorText: 'text-slate-600 dark:text-slate-300',
+        dotColor: 'bg-slate-400',
+        badgeBg: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        exercises: [
+          { name: 'Light 20–30 min walk or easy outdoor stroll', sets: 'Optional' },
+          { name: 'Full-body mobility & hip/shoulder stretching', sets: '10 mins' },
+          { name: 'Hydration & high-protein recovery meals', sets: 'All day' }
+        ]
+      }
+    };
+
+    // ==========================================
+    // 2. APPLICATION STATE
+    // ==========================================
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+
+    let state = {
+      view: 'weekly', // 'daily' | 'weekly' | 'monthly'
+      selectedDate: new Date(todayDate), // Anchor date for active view
+      rotationMode: 'weekly', // 'weekly' | 'fortnightly'
+      completedMap: {}, // { "2026-12-14__shoulders": true }
+      notesMap: {}, // { "shoulders": "Use 10kg dumbbells" }
+      activeModalItem: null // { dateStr, item }
+    };
+
+    // Load saved data safely from localStorage
+    function loadPersistedState() {
+      try {
+        const savedChecks = localStorage.getItem(STORAGE_KEY_CHECKS);
+        if (savedChecks) state.completedMap = JSON.parse(savedChecks);
+
+        const savedNotes = localStorage.getItem(STORAGE_KEY_NOTES);
+        if (savedNotes) state.notesMap = JSON.parse(savedNotes);
+
+        const savedPrefs = localStorage.getItem(STORAGE_KEY_PREFS);
+        if (savedPrefs) {
+          const prefs = JSON.parse(savedPrefs);
+          if (prefs.rotationMode) state.rotationMode = prefs.rotationMode;
+          if (prefs.view) state.view = prefs.view;
+          if (prefs.theme === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        }
+      } catch (err) {
+        console.warn('Storage read fallback:', err);
+      }
+    }
+
+    function savePersistedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CHECKS, JSON.stringify(state.completedMap));
+        localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notesMap));
+        localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify({
+          rotationMode: state.rotationMode,
+          view: state.view,
+          theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+        }));
+      } catch (err) {
+        console.warn('Storage write fallback:', err);
+      }
+    }
+
+    // ==========================================
+    // 3. DATE & SCHEDULE CALCULATION HELPERS
+    // ==========================================
+    function formatISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function isSameDay(d1, d2) {
+      return d1.getFullYear() === d2.getFullYear() &&
+             d1.getMonth() === d2.getMonth() &&
+             d1.getDate() === d2.getDate();
+    }
+
+    // Returns Monday of the week containing `date`
+    function getStartOfWeekMonday(date) {
+      const d = new Date(date);
+      d.setHours(0, 0, 0, 0);
+      const day = d.getDay(); // 0=Sun, 1=Mon ... 6=Sat
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    // Determines whether a given week uses Shoulders or Chest on Friday
+    function getFridayRotationForDate(date) {
+      const weekMonday = getStartOfWeekMonday(date);
+      const msPerWeek = 7 * 24 * 60 * 60 * 1000;
+      const weekOffset = Math.round((weekMonday - ANCHOR_MONDAY) / msPerWeek);
+
+      const cycleIndex = state.rotationMode === 'fortnightly'
+        ? Math.floor(weekOffset / 2)
+        : weekOffset;
+
+      // Even cycle -> Shoulders on Friday (Week A), Odd cycle -> Chest on Friday (Week B)
+      const isShouldersWeek = Math.abs(cycleIndex % 2) === 0;
+      return {
+        isShouldersWeek,
+        label: isShouldersWeek ? 'Week A' : 'Week B',
+        fridayMuscle: isShouldersWeek ? 'shoulders' : 'chest'
+      };
+    }
+
+    // Returns array of workout blocks scheduled for a specific Date
+    function getWorkoutsForDate(date) {
+      const dow = date.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+      const rotation = getFridayRotationForDate(date);
+
+      switch (dow) {
+        case 1: // Monday
+          return [{ ...MUSCLE_CATALOG.shoulders, sessionTag: 'Session 1' }];
+        case 2: // Tuesday
+          return [{ ...MUSCLE_CATALOG.legs, sessionTag: 'Session 1' }];
+        case 3: // Wednesday
+          return [{ ...MUSCLE_CATALOG.chest, sessionTag: 'Session 1' }];
+        case 4: // Thursday
+          return [{ ...MUSCLE_CATALOG.back, sessionTag: 'Dedicated' }];
+        case 5: // Friday (Alternating)
+          if (rotation.fridayMuscle === 'shoulders') {
+            return [{ ...MUSCLE_CATALOG.shoulders, sessionTag: 'Session 2 (2x)' }];
+          } else {
+            return [{ ...MUSCLE_CATALOG.chest, sessionTag: 'Session 2 (2x)' }];
+          }
+        case 6: // Saturday (Glutes & Legs + Abs)
+          return [
+            { ...MUSCLE_CATALOG.legs, sessionTag: 'Session 2' },
+            { ...MUSCLE_CATALOG.abs, sessionTag: 'Finisher' }
+          ];
+        case 0: // Sunday
+        default:
+          return [{ ...MUSCLE_CATALOG.rest, sessionTag: 'Recovery' }];
+      }
+    }
+
+    function getCheckKey(dateStr, workoutId) {
+      return `${dateStr}__${workoutId}`;
+    }
+
+    function isWorkoutChecked(dateStr, workoutId) {
+      return Boolean(state.completedMap[getCheckKey(dateStr, workoutId)]);
+    }
+
+    function toggleWorkoutChecked(dateStr, workoutId) {
+      const key = getCheckKey(dateStr, workoutId);
+      if (state.completedMap[key]) {
+        delete state.completedMap[key];
+      } else {
+        state.completedMap[key] = true;
+      }
+      savePersistedState();
+      renderApp();
+    }
+
+    // ==========================================
+    // 4. NAVIGATION & SWIPE INTERACTION
+    // ==========================================
+    function navigatePeriod(direction) {
+      // direction: -1 (earlier) or +1 (later)
+      const d = new Date(state.selectedDate);
+      if (state.view === 'daily') {
+        d.setDate(d.getDate() + direction);
+      } else if (state.view === 'weekly') {
+        d.setDate(d.getDate() + direction * 7);
+      } else if (state.view === 'monthly') {
+        d.setMonth(d.getMonth() + direction);
+      }
+      state.selectedDate = d;
+      animateTransition(direction);
+    }
+
+    function jumpToToday() {
+      state.selectedDate = new Date(todayDate);
+      renderApp();
+      showToast('Jumped to Today');
+    }
+
+    function animateTransition(direction) {
+      const vp = document.getElementById('swipeViewport');
+      vp.style.opacity = '0.35';
+      vp.style.transform = `translateX(${direction > 0 ? '-14px' : '14px'})`;
+      setTimeout(() => {
+        renderApp();
+        vp.style.transform = 'translateX(0)';
+        vp.style.opacity = '1';
+      }, 110);
+    }
+
+    // Touch & Pointer Swipe Listeners
+    function setupSwipeGestures() {
+      const vp = document.getElementById('swipeViewport');
+      let startX = 0;
+      let startY = 0;
+      let isSwiping = false;
+
+      vp.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        isSwiping = true;
+      }, { passive: true });
+
+      vp.addEventListener('touchend', (e) => {
+        if (!isSwiping) return;
+        isSwiping = false;
+        const endX = e.changedTouches[0].clientX;
+        const endY = e.changedTouches[0].clientY;
+        const dx = endX - startX;
+        const dy = endY - startY;
+
+        // Horizontal swipe threshold (55px) and predominantly horizontal
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0) {
+            navigatePeriod(1); // Swipe left -> Later date
+          } else {
+            navigatePeriod(-1); // Swipe right -> Earlier date
+          }
+        }
+      }, { passive: true });
+    }
+
+    // ==========================================
+    // 5. RENDERING VIEWS (DAILY, WEEKLY, MONTHLY)
+    // ==========================================
+    function renderApp() {
+      updateHeaderAndControls();
+      updateProgressStats();
+
+      const vp = document.getElementById('swipeViewport');
+      if (state.view === 'daily') {
+        vp.innerHTML = renderDailyView();
+      } else if (state.view === 'weekly') {
+        vp.innerHTML = renderWeeklyView();
+      } else {
+        vp.innerHTML = renderMonthlyView();
+      }
+
+      attachDynamicCardEvents();
+    }
+
+    function updateHeaderAndControls() {
+      // View tabs styling
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.dataset.view === state.view;
+        btn.className = `view-tab py-1.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+          active
+            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+        }`;
+      });
+
+      // Rotation button label
+      document.getElementById('rotationLabel').textContent =
+        state.rotationMode === 'weekly' ? 'Fri: Weekly' : 'Fri: Fortnight';
+
+      // Rotation badge for active week
+      const rot = getFridayRotationForDate(state.selectedDate);
+      const friName = rot.fridayMuscle === 'shoulders' ? 'Shoulders' : 'Chest';
+      document.getElementById('rotationBadge').textContent = `${rot.label} • Fri ${friName}`;
+
+      // Period Title & Today button visibility
+      const titleEl = document.getElementById('periodTitle');
+      const todayBtn = document.getElementById('todayBtn');
+
+      if (state.view === 'daily') {
+        titleEl.textContent = state.selectedDate.toLocaleDateString('en-US', {
+          weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+        });
+        todayBtn.classList.toggle('hidden', isSameDay(state.selectedDate, todayDate));
+      } else if (state.view === 'weekly') {
+        const mon = getStartOfWeekMonday(state.selectedDate);
+        const sun = new Date(mon);
+        sun.setDate(mon.getDate() + 6);
+        const startStr = mon.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const endStr = sun.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        titleEl.textContent = `${startStr} – ${endStr}`;
+
+        const currentWeekMon = getStartOfWeekMonday(todayDate);
+        todayBtn.classList.toggle('hidden', isSameDay(mon, currentWeekMon));
+      } else {
+        titleEl.textContent = state.selectedDate.toLocaleDateString('en-US', {
+          month: 'long', year: 'numeric'
+        });
+        const isCurrentMonth =
+          state.selectedDate.getMonth() === todayDate.getMonth() &&
+          state.selectedDate.getFullYear() === todayDate.getFullYear();
+        todayBtn.classList.toggle('hidden', isCurrentMonth);
+      }
+    }
+
+    function updateProgressStats() {
+      let datesToCount = [];
+
+      if (state.view === 'daily') {
+        datesToCount = [new Date(state.selectedDate)];
+      } else if (state.view === 'weekly') {
+        const mon = getStartOfWeekMonday(state.selectedDate);
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(mon);
+          d.setDate(mon.getDate() + i);
+          datesToCount.push(d);
+        }
+      } else {
+        const year = state.selectedDate.getFullYear();
+        const month = state.selectedDate.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        for (let day = 1; day <= daysInMonth; day++) {
+          datesToCount.push(new Date(year, month, day));
+        }
+      }
+
+      let totalSessions = 0;
+      let completedSessions = 0;
+      let completedMinutes = 0;
+
+      datesToCount.forEach(d => {
+        const iso = formatISODate(d);
+        const items = getWorkoutsForDate(d);
+        items.forEach(item => {
+          // Exclude passive rest day from denominator unless checked
+          if (item.id === 'rest') {
+            if (isWorkoutChecked(iso, item.id)) {
+              totalSessions++;
+              completedSessions++;
+            }
+            return;
+          }
+          totalSessions++;
+          if (isWorkoutChecked(iso, item.id)) {
+            completedSessions++;
+            completedMinutes += item.duration;
+          }
+        });
+      });
+
+      const pct = totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0;
+      document.getElementById('progressRingPath').setAttribute('stroke-dasharray', `${pct}, 100`);
+      document.getElementById('progressPercentText').textContent = `${pct}%`;
+      document.getElementById('progressLabel').textContent = `${completedSessions} / ${totalSessions} Done`;
+      document.getElementById('progressMinutes').textContent = `${completedMinutes} mins logged`;
+    }
+
+    // --- DAILY VIEW ---
+    function renderDailyView() {
+      const d = state.selectedDate;
+      const iso = formatISODate(d);
+      const isToday = isSameDay(d, todayDate);
+      const workouts = getWorkoutsForDate(d);
+      const totalMins = workouts.reduce((sum, w) => sum + w.duration, 0);
+
+      // Mini 7-day strip at top of Daily View for fast tapping
+      const mon = getStartOfWeekMonday(d);
+      let stripHtml = `<div class="grid grid-cols-7 gap-1.5 mb-4">`;
+      for (let i = 0; i < 7; i++) {
+        const dayObj = new Date(mon);
+        dayObj.setDate(mon.getDate() + i);
+        const dayIso = formatISODate(dayObj);
+        const selected = isSameDay(dayObj, d);
+        const todayFlag = isSameDay(dayObj, todayDate);
+        const dayWorkouts = getWorkoutsForDate(dayObj);
+        const allDone = dayWorkouts.filter(w => w.id !== 'rest').length > 0 &&
+                        dayWorkouts.filter(w => w.id !== 'rest').every(w => isWorkoutChecked(dayIso, w.id));
+
+        stripHtml += `
+          <button data-select-date="${dayIso}"
+            class="flex flex-col items-center py-2 px-1 rounded-2xl border transition active:scale-95 ${
+              selected
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/25'
+                : todayFlag
+                  ? 'bg-indigo-50/70 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+                  : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+            }">
+            <span class="text-[10px] font-semibold uppercase opacity-80">${dayObj.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+            <span class="text-sm font-extrabold mt-0.5">${dayObj.getDate()}</span>
+            <div class="flex items-center gap-0.5 mt-1 h-1.5">
+              ${allDone
+                ? `<span class="w-1.5 h-1.5 rounded-full ${selected ? 'bg-white' : 'bg-emerald-500'}"></span>`
+                : dayWorkouts.map(w => `<span class="w-1.5 h-1.5 rounded-full ${selected ? 'bg-white/80' : w.dotColor}"></span>`).join('')
+              }
+            </div>
+          </button>
+        `;
+      }
+      stripHtml += `</div>`;
+
+      // Detailed Cards for the Selected Day
+      let cardsHtml = `
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-lg font-extrabold">${d.toLocaleDateString('en-US', { weekday: 'long' })}</h3>
+                ${isToday ? '<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-indigo-600 text-white">Today</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                ${totalMins > 0 ? `Planned target: ${totalMins} mins total` : 'Scheduled recovery day'}
+              </p>
+            </div>
+            <span class="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              ${workouts.length} ${workouts.length === 1 ? 'Session' : 'Sessions'}
+            </span>
+          </div>
+
+          <div class="space-y-3">
+            ${workouts.map(w => renderExerciseRow(iso, w, true)).join('')}
+          </div>
+        </div>
+      `;
+
+      return stripHtml + cardsHtml;
+    }
+
+    // --- WEEKLY VIEW (DEFAULT) ---
+    function renderWeeklyView() {
+      const mon = getStartOfWeekMonday(state.selectedDate);
+      let html = `<div class="space-y-2.5">`;
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(mon);
+        d.setDate(mon.getDate() + i);
+        const iso = formatISODate(d);
+        const isToday = isSameDay(d, todayDate);
+        const workouts = getWorkoutsForDate(d);
+        const totalMins = workouts.reduce((sum, w) => sum + w.duration, 0);
+        const isFriday = d.getDay() === 5;
+
+        html += `
+          <div class="rounded-2xl p-3.5 sm:p-4 border transition-all ${
+            isToday
+              ? 'bg-white dark:bg-slate-900 border-indigo-500/80 ring-2 ring-indigo-500/15 shadow-md'
+              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-sm'
+          }">
+            <!-- Day Header Row -->
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2.5">
+                <button data-select-date="${iso}" data-switch-daily="true"
+                  class="w-10 h-10 rounded-xl flex flex-col items-center justify-center font-extrabold transition ${
+                    isToday
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }">
+                  <span class="text-[10px] uppercase leading-none opacity-80">${d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                  <span class="text-sm leading-tight mt-0.5">${d.getDate()}</span>
+                </button>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold">${d.toLocaleDateString('en-US', { weekday: 'long' })}</span>
+                    ${isToday ? '<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Today</span>' : ''}
+                    ${isFriday ? '<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100/80 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">Alternating</span>' : ''}
+                  </div>
+                  <span class="text-[11px] text-slate-400 dark:text-slate-500">
+                    ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} • ${totalMins > 0 ? `${totalMins} mins` : 'Rest Day'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Exercises List for this Day -->
+            <div class="space-y-2">
+              ${workouts.map(w => renderExerciseRow(iso, w, false)).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      html += `</div>`;
+      return html;
+    }
+
+    // Reusable Exercise Card Row with Checkbox + Tap for Routine Details
+    function renderExerciseRow(dateStr, workout, expanded) {
+      const checked = isWorkoutChecked(dateStr, workout.id);
+      const note = state.notesMap[workout.id] || '';
+
+      return `
+        <div class="group relative flex items-center justify-between gap-3 p-3 rounded-xl border transition-all ${workout.colorBg} ${workout.colorBorder} ${checked ? 'opacity-65' : ''}">
+          <!-- Left: Checkbox + Label -->
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <label class="relative flex items-center justify-center w-6 h-6 cursor-pointer shrink-0" onclick="event.stopPropagation()">
+              <input type="checkbox"
+                data-check-date="${dateStr}"
+                data-check-id="${workout.id}"
+                ${checked ? 'checked' : ''}
+                class="peer sr-only custom-checkbox" />
+              <span class="w-6 h-6 rounded-lg border-2 border-slate-400/70 dark:border-slate-500 bg-white/90 dark:bg-slate-900/90 peer-checked:bg-emerald-500 peer-checked:border-emerald-500 transition-all flex items-center justify-center shadow-sm">
+                <svg class="w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+            </label>
+
+            <!-- Clickable Details Trigger -->
+            <div data-open-detail-date="${dateStr}" data-open-detail-id="${workout.id}"
+              class="min-w-0 flex-1 cursor-pointer">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-extrabold ${workout.colorText} ${checked ? 'line-through' : ''}">
+                  ${workout.name}
+                </span>
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">(${workout.cnName})</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/70 dark:bg-slate-950/50 text-slate-600 dark:text-slate-300">
+                  ${workout.sessionTag}
+                </span>
+              </div>
+
+              ${expanded ? `
+                <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                  ${workout.exercises.slice(0, 2).map(e => e.name).join(' • ')}...
+                </p>
+              ` : ''}
+
+              ${note ? `
+                <p class="text-[11px] text-indigo-600 dark:text-indigo-400 truncate mt-0.5 font-medium">
+                  Note: ${escapeHtml(note)}
+                </p>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Right: Duration & Chevron -->
+          <button data-open-detail-date="${dateStr}" data-open-detail-id="${workout.id}"
+            class="flex items-center gap-1.5 shrink-0 pl-2 py-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+            <span>${workout.duration > 0 ? `${workout.duration} min` : 'Rest'}</span>
+            <svg class="w-4 h-4 opacity-60" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      `;
+    }
+
+    // --- MONTHLY VIEW ---
+    function renderMonthlyView() {
+      const year = state.selectedDate.getFullYear();
+      const month = state.selectedDate.getMonth();
+      const firstDayOfMonth = new Date(year, month, 1);
+      const startGridDate = getStartOfWeekMonday(firstDayOfMonth);
+
+      const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      let html = `
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <!-- Weekday Headers -->
+          <div class="grid grid-cols-7 gap-1 mb-2 text-center">
+            ${weekdays.map(w => `<div class="text-[11px] font-bold uppercase text-slate-400 dark:text-slate-500 py-1">${w}</div>`).join('')}
+          </div>
+          <!-- 42-Day Calendar Matrix -->
+          <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+      `;
+
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startGridDate);
+        cellDate.setDate(startGridDate.getDate() + i);
+        const iso = formatISODate(cellDate);
+        const inCurrentMonth = cellDate.getMonth() === month;
+        const isToday = isSameDay(cellDate, todayDate);
+        const workouts = getWorkoutsForDate(cellDate);
+
+        const activeWorkouts = workouts.filter(w => w.id !== 'rest');
+        const allChecked = activeWorkouts.length > 0 && activeWorkouts.every(w => isWorkoutChecked(iso, w.id));
+
+        html += `
+          <button data-select-date="${iso}" data-switch-daily="true"
+            class="min-h-[68px] sm:min-h-[82px] p-1.5 rounded-2xl border flex flex-col justify-between text-left transition active:scale-95 ${
+              !inCurrentMonth
+                ? 'opacity-35 bg-slate-50/50 dark:bg-slate-950/40 border-transparent'
+                : isToday
+                  ? 'bg-indigo-50/80 dark:bg-indigo-950/50 border-indigo-500 ring-1 ring-indigo-500/40'
+                  : 'bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/60 dark:border-slate-800 hover:border-indigo-400'
+            }">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-xs font-extrabold ${isToday ? 'text-indigo-600 dark:text-indigo-400' : ''}">
+                ${cellDate.getDate()}
+              </span>
+              ${allChecked ? `
+                <span class="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </span>
+              ` : ''}
+            </div>
+
+            <div class="w-full space-y-0.5 mt-1">
+              ${workouts.map(w => {
+                const done = isWorkoutChecked(iso, w.id);
+                return `
+                  <div class="flex items-center gap-1 px-1 py-0.5 rounded text-[9px] sm:text-[10px] font-bold truncate ${w.colorBg} ${w.colorText} ${done ? 'line-through opacity-60' : ''}">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${w.dotColor}"></span>
+                    <span class="truncate">${w.id === 'legs' ? 'Legs' : w.id === 'rest' ? 'Rest' : w.name}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </button>
+        `;
+      }
+
+      html += `</div></div>`;
+      return html;
+    }
+
+    // ==========================================
+    // 6. EVENT BINDINGS & MODAL LOGIC
+    // ==========================================
+    function attachDynamicCardEvents() {
+      // Checkboxes
+      document.querySelectorAll('input[data-check-date]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const dateStr = e.target.dataset.checkDate;
+          const id = e.target.dataset.checkId;
+          toggleWorkoutChecked(dateStr, id);
+        });
+      });
+
+      // Open detail modal
+      document.querySelectorAll('[data-open-detail-date]').forEach(el => {
+        el.addEventListener('click', () => {
+          const dateStr = el.dataset.openDetailDate;
+          const id = el.dataset.openDetailId;
+          openDetailModal(dateStr, id);
+        });
+      });
+
+      // Date selection pills (in Daily strip, Weekly day badge, or Monthly cells)
+      document.querySelectorAll('[data-select-date]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [y, m, d] = btn.dataset.selectDate.split('-').map(Number);
+          state.selectedDate = new Date(y, m - 1, d);
+          if (btn.dataset.switchDaily === 'true') {
+            state.view = 'daily';
+          }
+          renderApp();
+        });
+      });
+    }
+
+    function openDetailModal(dateStr, workoutId) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const workouts = getWorkoutsForDate(dateObj);
+      const item = workouts.find(w => w.id === workoutId) || MUSCLE_CATALOG[workoutId];
+      if (!item) return;
+
+      state.activeModalItem = { dateStr, item };
+
+      const modal = document.getElementById('detailModal');
+      document.getElementById('modalCategoryBadge').className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${item.badgeBg}`;
+      document.getElementById('modalCategoryBadge').textContent = `${item.cnName} • ${item.sessionTag || 'Focus'}`;
+      document.getElementById('modalDurationBadge').textContent = item.duration > 0 ? `~${item.duration} mins` : 'Recovery Day';
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalDateSub').textContent = dateObj.toLocaleDateString('en-US', {
+        weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+      });
+
+      // Populate suggested exercises
+      const listEl = document.getElementById('modalExerciseList');
+      listEl.innerHTML = item.exercises.map((ex, idx) => `
+        <li class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-extrabold flex items-center justify-center shrink-0">
+              ${idx + 1}
+            </span>
+            <span class="text-xs sm:text-sm font-semibold">${ex.name}</span>
+          </div>
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0">${ex.sets}</span>
+        </li>
+      `).join('');
+
+      // Notes
+      document.getElementById('modalNotesInput').value = state.notesMap[item.id] || '';
+
+      // Update complete button inside modal
+      updateModalCompleteButton();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateModalCompleteButton() {
+      if (!state.activeModalItem) return;
+      const { dateStr, item } = state.activeModalItem;
+      const checked = isWorkoutChecked(dateStr, item.id);
+      const btn = document.getElementById('modalCompleteToggle');
+      if (checked) {
+        btn.textContent = '✓ Completed';
+        btn.className = 'px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-emerald-500 text-white hover:bg-emerald-600';
+      } else {
+        btn.textContent = 'Mark Done';
+        btn.className = 'px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm bg-indigo-600 text-white hover:bg-indigo-500';
+      }
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.activeModalItem = null;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+      }, 1800);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // ==========================================
+    // 7. INITIALIZATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPersistedState();
+      setupSwipeGestures();
+
+      // View switcher buttons
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.view = btn.dataset.view;
+          savePersistedState();
+          renderApp();
+        });
+      });
+
+      // Navigation buttons
+      document.getElementById('prevBtn').addEventListener('click', () => navigatePeriod(-1));
+      document.getElementById('nextBtn').addEventListener('click', () => navigatePeriod(1));
+      document.getElementById('todayBtn').addEventListener('click', jumpToToday);
+
+      // Keyboard Left/Right arrow navigation
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement.tagName === 'TEXTAREA') return;
+        if (e.key === 'ArrowLeft') navigatePeriod(-1);
+        if (e.key === 'ArrowRight') navigatePeriod(1);
+        if (e.key === 'Escape') closeDetailModal();
+      });
+
+      // Friday rotation cadence toggle (Weekly vs Fortnightly)
+      document.getElementById('rotationToggleBtn').addEventListener('click', () => {
+        state.rotationMode = state.rotationMode === 'weekly' ? 'fortnightly' : 'weekly';
+        savePersistedState();
+        renderApp();
+        showToast(`Friday rotation: ${state.rotationMode === 'weekly' ? 'Every Week' : 'Every Fortnight'}`);
+      });
+
+      // Theme toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        savePersistedState();
+      });
+
+      // Modal events
+      document.getElementById('closeModalBtn').addEventListener('click', closeDetailModal);
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') closeDetailModal();
+      });
+
+      document.getElementById('modalCompleteToggle').addEventListener('click', () => {
+        if (!state.activeModalItem) return;
+        const { dateStr, item } = state.activeModalItem;
+        toggleWorkoutChecked(dateStr, item.id);
+        updateModalCompleteButton();
+      });
+
+      document.getElementById('saveNotesBtn').addEventListener('click', () => {
+        if (!state.activeModalItem) return;
+        const { item } = state.activeModalItem;
+        const val = document.getElementById('modalNotesInput').value.trim();
+        if (val) {
+          state.notesMap[item.id] = val;
+        } else {
+          delete state.notesMap[item.id];
+        }
+        savePersistedState();
+        renderApp();
+        showToast('Note saved!');
+      });
+
+      // Initial render anchored on Today
+      renderApp();
+    });
+  </script>
+</body>
+</html>
